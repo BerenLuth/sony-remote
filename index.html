@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sony Remote</title>
+<style>
+  :root { color-scheme: dark; --bg: #111214; --panel: #1b1d21; --line: #2c2f35; --text: #e8e8ea; --dim: #8b8f98; --accent: #f5b301; --bad: #e5534b; --good: #3fb950; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+  header { width: 100%; max-width: 980px; display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
+  header h1 { font-size: 16px; font-weight: 600; margin: 0; flex: 1; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); }
+  .dot.on { background: var(--good); }
+  #status { color: var(--dim); font-variant: small-caps; }
+
+  .view { position: relative; width: 100%; max-width: 980px; aspect-ratio: 640 / 424; background: #000; }
+  .view img#live { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .view .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .view .flash.go { opacity: .8; transition: none; }
+  #countdown { position: absolute; inset: 0; display: none; place-items: center; font-size: 120px; font-weight: 700; color: var(--accent); text-shadow: 0 0 20px #000; }
+  #thumb { position: absolute; right: 12px; bottom: 12px; width: 22%; border: 2px solid #fff; border-radius: 4px; display: none; cursor: pointer; box-shadow: 0 2px 10px #000a; }
+  #thumb.big { width: 70%; }
+
+  #info { width: 100%; max-width: 980px; padding: 8px 16px 0; color: var(--dim); font-variant-numeric: tabular-nums; display: flex; gap: 18px; flex-wrap: wrap; }
+  #info b { color: var(--text); font-weight: 600; }
+  .controls { width: 100%; max-width: 980px; display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; padding: 18px 16px; }
+  .group { display: flex; flex-direction: column; gap: 8px; }
+  .group.right { align-items: flex-end; }
+  .label { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+  .row { display: flex; gap: 6px; align-items: center; }
+  button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; user-select: none; touch-action: none; }
+  button:hover:not(:disabled) { border-color: var(--dim); }
+  button:disabled { opacity: .35; cursor: default; }
+  button.active { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 600; }
+  #shutter { width: 76px; height: 76px; border-radius: 50%; padding: 0; border: 4px solid var(--text); background: var(--bad); box-shadow: inset 0 0 0 4px var(--bg); }
+  #shutter:active:not(:disabled) { transform: scale(.94); }
+  .zoombtn { width: 44px; font-size: 20px; padding: 6px 0; }
+  #zoompos { color: var(--dim); min-width: 48px; text-align: center; }
+
+  #ev { font-size: 24px; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .scale { position: relative; width: 180px; height: 14px; border-bottom: 1px solid var(--dim); }
+  .scale .mark { position: absolute; bottom: 0; width: 1px; height: 5px; background: var(--dim); }
+  .scale .mark.zero { height: 9px; background: var(--text); }
+  .scale .ptr { position: absolute; bottom: -1px; width: 3px; height: 14px; margin-left: -1px; background: var(--accent); transition: left .2s; }
+
+  #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--bad); color: #fff; padding: 8px 16px; border-radius: 8px; display: none; }
+  .hint { color: var(--dim); font-size: 12px; padding-bottom: 16px; }
+  kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 11px; }
+</style>
+</head>
+<body>
+  <header>
+    <span class="dot" id="dot"></span>
+    <h1>Sony Remote</h1>
+    <span id="status">connecting</span>
+  </header>
+
+  <div class="view">
+    <img id="live" src="/stream" alt="Live view">
+    <div class="flash" id="flash"></div>
+    <div id="countdown"></div>
+    <img id="thumb" alt="Last shot" title="Click to enlarge">
+  </div>
+
+  <div id="info"></div>
+
+  <div class="controls">
+    <div class="group">
+      <span class="label">Zoom</span>
+      <div class="row">
+        <button class="zoombtn" id="zoomOut" title="Hold to zoom out (−)">−</button>
+        <span id="zoompos">n/a</span>
+        <button class="zoombtn" id="zoomIn" title="Hold to zoom in (+)">+</button>
+      </div>
+      <span class="label">Self-timer</span>
+      <div class="row" id="timers"></div>
+    </div>
+
+    <button id="shutter" title="Shutter (Space)" disabled></button>
+
+    <div class="group right">
+      <span class="label">Exposure compensation</span>
+      <span id="ev">n/a</span>
+      <div class="scale" id="scale"><div class="ptr" id="ptr"></div></div>
+    </div>
+  </div>
+  <div class="hint"><kbd>Space</kbd> shutter &nbsp; hold <kbd>+</kbd> / <kbd>−</kbd> zoom</div>
+  <div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let state = { apis: [] };
+let shooting = false;
+let timerKey = "";
+let scaleKey = "";
+
+async function post(path, body = {}) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg; t.style.display = "block";
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 4000);
+}
+
+const has = name => state.apis.includes(name);
+const fmtEv = v => (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v).toFixed(1);
+
+function render() {
+  $("dot").classList.toggle("on", state.connected);
+  $("status").textContent = state.connected ? (state.cameraStatus || "").toLowerCase() : (state.error ? "camera unreachable" : "connecting");
+
+  $("shutter").disabled = shooting || !has("actTakePicture");
+  for (const id of ["zoomIn", "zoomOut"]) $(id).disabled = !has("actZoom");
+  $("zoompos").textContent = state.zoom == null ? "n/a" : state.zoom + "%";
+
+  // self-timer buttons, rebuilt only when the choices change
+  const cands = state.selfTimerCandidates || [];
+  if (cands.join() !== timerKey) {
+    timerKey = cands.join();
+    $("timers").innerHTML = "";
+    for (const s of cands) {
+      const b = document.createElement("button");
+      b.textContent = s ? s + " s" : "Off";
+      b.dataset.s = s;
+      b.onclick = () => post("/api/selftimer", { seconds: s }).then(poll).catch(e => toast(e.message));
+      $("timers").appendChild(b);
+    }
+  }
+  for (const b of $("timers").children) {
+    b.classList.toggle("active", +b.dataset.s === state.selfTimer);
+    b.disabled = shooting || !has("setSelfTimer");
+  }
+
+  // read-only shooting info
+  const inf = state.info || {};
+  const parts = [["", inf.exposureMode], ["f/", inf.fNumber], ["", inf.shutterSpeed], ["ISO ", inf.isoSpeedRate], ["WB ", inf.whiteBalance]];
+  $("info").innerHTML = parts.filter(([, v]) => v).map(([k, v]) => `<span>${k}<b>${v}</b></span>`).join("");
+
+  // exposure compensation readout and scale
+  const ex = state.exposure;
+  $("ev").textContent = ex ? fmtEv(ex.ev) + " EV" : "n/a";
+  $("scale").style.visibility = ex && ex.max > ex.min ? "visible" : "hidden";  // range is 0..0 in Auto modes
+  if (ex && ex.max > ex.min) {
+    const pos = v => ((v - ex.min) / (ex.max - ex.min) * 100) + "%";
+    const key = ex.min + ":" + ex.max;
+    if (key !== scaleKey) {
+      scaleKey = key;
+      $("scale").querySelectorAll(".mark").forEach(m => m.remove());
+      for (let v = Math.ceil(ex.min); v <= ex.max; v++) {
+        const m = document.createElement("div");
+        m.className = "mark" + (v === 0 ? " zero" : "");
+        m.style.left = pos(v);
+        $("scale").appendChild(m);
+      }
+    }
+    $("ptr").style.left = pos(ex.ev);
+  }
+}
+
+async function poll() {
+  try { state = await (await fetch("/state")).json(); }
+  catch { state = { apis: [], connected: false, error: "app stopped" }; }
+  render();
+}
+setInterval(poll, 1000);
+poll();
+
+// live view: reconnect if the stream drops
+$("live").onerror = () => setTimeout(() => $("live").src = "/stream?" + Date.now(), 2000);
+
+// shutter
+async function shoot() {
+  if ($("shutter").disabled) return;
+  shooting = true; render();
+  const secs = state.selfTimer || 0;
+  let left = secs;
+  const cd = $("countdown");
+  if (secs) {
+    cd.style.display = "grid"; cd.textContent = left;
+    shoot.tick = setInterval(() => { left--; cd.textContent = left > 0 ? left : ""; }, 1000);
+  }
+  try {
+    const r = await post("/api/shoot");
+    const f = $("flash"); f.classList.add("go"); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove("go")));
+    if (r.postview) { $("thumb").src = "/postview?" + Date.now(); $("thumb").style.display = "block"; }
+  } catch (e) { toast("Shutter: " + e.message); }
+  clearInterval(shoot.tick); cd.style.display = "none";
+  shooting = false; render();
+}
+$("shutter").onclick = shoot;
+$("thumb").onclick = () => $("thumb").classList.toggle("big");
+
+// zoom: hold to zoom, release to stop
+const zooming = {};
+function zoomStart(dir) {
+  if (zooming[dir] || !has("actZoom")) return;
+  zooming[dir] = true;
+  post("/api/zoom", { direction: dir, movement: "start" }).catch(e => toast("Zoom: " + e.message));
+}
+function zoomStop(dir) {
+  if (!zooming[dir]) return;
+  zooming[dir] = false;
+  post("/api/zoom", { direction: dir, movement: "stop" }).catch(() => {});
+}
+for (const [id, dir] of [["zoomIn", "in"], ["zoomOut", "out"]]) {
+  const b = $(id);
+  b.onpointerdown = () => zoomStart(dir);
+  b.onpointerup = b.onpointerleave = b.onpointercancel = () => zoomStop(dir);
+}
+
+// keyboard
+const zoomKeys = { "+": "in", "=": "in", "-": "out", "_": "out" };
+addEventListener("keydown", e => {
+  if (e.code === "Space") { e.preventDefault(); if (!e.repeat) shoot(); }
+  else if (zoomKeys[e.key]) zoomStart(zoomKeys[e.key]);
+});
+addEventListener("keyup", e => { if (zoomKeys[e.key]) zoomStop(zoomKeys[e.key]); });
+</script>
+</body>
+</html>

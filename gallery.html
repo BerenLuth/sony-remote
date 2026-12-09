@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sony Gallery</title>
+<style>
+  :root { color-scheme: dark; --bg: #111214; --panel: #1b1d21; --line: #2c2f35; --text: #e8e8ea; --dim: #8b8f98; --accent: #f5b301; --bad: #e5534b; --good: #3fb950; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; display: grid; grid-template-rows: auto 1fr auto; grid-template-columns: 210px 1fr; }
+  header { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0; }
+  header .out { color: var(--dim); margin-left: auto; font-size: 12px; }
+
+  nav { overflow-y: auto; border-right: 1px solid var(--line); padding: 6px; }
+  nav button { display: flex; width: 100%; justify-content: space-between; background: none; border: 0; color: var(--text); padding: 7px 10px; border-radius: 6px; font: inherit; cursor: pointer; text-align: left; }
+  nav button:hover { background: var(--panel); }
+  nav button.active { background: var(--accent); color: #111; font-weight: 600; }
+  nav .n { color: var(--dim); font-variant-numeric: tabular-nums; }
+  nav button.active .n { color: #111; }
+  nav .sel { color: var(--accent); font-weight: 600; margin-left: 6px; }
+  nav button.active .sel { color: #111; }
+
+  main { overflow-y: auto; padding: 14px 16px; }
+  .dayhead { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .dayhead h2 { font-size: 18px; margin: 0; }
+  .dayhead .meta { color: var(--dim); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .tile { position: relative; aspect-ratio: 3 / 2; background: var(--panel); border-radius: 6px; overflow: hidden; cursor: pointer; outline: 3px solid transparent; outline-offset: -3px; user-select: none; }
+  .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tile.selected { outline-color: var(--accent); }
+  .tile .check { position: absolute; top: 6px; left: 6px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fffc; background: #0006; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #111; }
+  .tile.selected .check { background: var(--accent); border-color: var(--accent); }
+  .tile.selected .check::after { content: "✓"; }
+  .tile .name { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 6px 4px; font-size: 11px; background: linear-gradient(transparent, #000b); display: flex; justify-content: space-between; }
+  .tile .saved { color: var(--good); font-weight: 600; }
+  .tile .zoom { position: absolute; top: 4px; right: 4px; background: #0008; border: 0; color: #fff; border-radius: 4px; padding: 2px 6px; cursor: pointer; opacity: 0; }
+  .tile:hover .zoom { opacity: 1; }
+  .empty { color: var(--dim); padding: 40px; text-align: center; }
+
+  footer { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+  button.b { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; font: inherit; cursor: pointer; }
+  button.b:hover:not(:disabled) { border-color: var(--dim); }
+  button.b:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 600; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg label { padding: 7px 12px; cursor: pointer; }
+  .seg input { display: none; }
+  .seg label:has(input:checked) { background: var(--line); font-weight: 600; }
+  #selinfo { min-width: 170px; }
+  .progress { flex: 1; min-width: 220px; display: none; align-items: center; gap: 10px; }
+  .bar { flex: 1; height: 8px; background: var(--bg); border-radius: 4px; overflow: hidden; }
+  .bar div { height: 100%; width: 0; background: var(--good); transition: width .3s; }
+  #ptext { color: var(--dim); font-size: 12px; white-space: nowrap; }
+
+  #lightbox { position: fixed; inset: 0; background: #000e; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; z-index: 10; }
+  #lightbox img { max-width: 94vw; max-height: 84vh; }
+  #lightbox .cap { color: var(--dim); }
+  #lightbox .cap b { color: var(--text); }
+  #toast { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); background: var(--bad); color: #fff; padding: 8px 16px; border-radius: 8px; display: none; z-index: 20; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Sony Gallery</h1>
+    <span id="hint" style="color:var(--dim);font-size:12px">click to select · shift+click for a range · double click to preview</span>
+    <span class="out" id="out"></span>
+  </header>
+  <nav id="days"><div class="empty">Loading days…</div></nav>
+  <main id="main"><div class="empty">Reading the camera's card…</div></main>
+  <footer>
+    <span id="selinfo">Nothing selected</span>
+    <button class="b" id="clear">Clear selection</button>
+    <span class="seg">
+      <label title="Full resolution, as on the card"><input type="radio" name="variant" value="ORG" checked>Original</label>
+      <label title="2 megapixel copy, much faster"><input type="radio" name="variant" value="LRG">2 MP</label>
+    </span>
+    <button class="b primary" id="download" disabled>Download</button>
+    <div class="progress" id="progress">
+      <div class="bar"><div id="pbar"></div></div>
+      <span id="ptext"></span>
+      <button class="b" id="cancel">Cancel</button>
+    </div>
+  </footer>
+  <div id="lightbox"><img id="lbimg" alt=""><div class="cap" id="lbcap"></div></div>
+  <div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let folders = [], current = null, items = [];
+const selected = new Map();       // id -> { size, folder }
+let lastClicked = -1, lightboxIndex = -1, lastDone = -1;
+
+const variant = () => document.querySelector("input[name=variant]:checked").value;
+const mb = b => (b / 1e6).toFixed(b < 1e8 ? 1 : 0) + " MB";
+
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.style.display = "block";
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 5000);
+}
+
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+// days sidebar
+async function loadFolders() {
+  try {
+    const j = await api("/api/folders");
+    folders = j.folders;
+    $("out").textContent = "Saving to " + j.out;
+    renderDays();
+    if (folders.length) openFolder(folders[0].id);
+    else $("main").innerHTML = '<div class="empty">The card has no photos.</div>';
+  } catch (e) {
+    $("days").innerHTML = "";
+    $("main").innerHTML = `<div class="empty">Cannot read the camera: ${e.message}</div>`;
+  }
+}
+
+function renderDays() {
+  const perFolder = {};
+  for (const s of selected.values()) perFolder[s.folder] = (perFolder[s.folder] || 0) + 1;
+  $("days").innerHTML = "";
+  for (const f of folders) {
+    const b = document.createElement("button");
+    b.className = f.id === current ? "active" : "";
+    const sel = perFolder[f.id] ? `<span class="sel">${perFolder[f.id]}✓</span>` : "";
+    b.innerHTML = `<span>${f.title}${sel}</span><span class="n">${f.count}</span>`;
+    b.onclick = () => openFolder(f.id);
+    $("days").appendChild(b);
+  }
+}
+
+// photo grid
+async function openFolder(id) {
+  current = id; lastClicked = -1; renderDays();
+  const f = folders.find(f => f.id === id);
+  $("main").innerHTML = `<div class="empty">Loading ${f.count} photos…</div>`;
+  try {
+    const j = await api("/api/folder?id=" + encodeURIComponent(id));
+    if (current !== id) return;
+    items = j.items;
+    renderGrid();
+  } catch (e) { $("main").innerHTML = `<div class="empty">${e.message}</div>`; }
+}
+
+async function refreshFolder() {
+  if (!current) return;
+  const j = await api("/api/folder?id=" + encodeURIComponent(current)).catch(() => null);
+  if (!j || current === null) return;
+  const saved = new Map(j.items.map(it => [it.id, it.saved]));
+  for (const it of items) if (saved.has(it.id)) it.saved = saved.get(it.id);
+  update();          // marks only: keeps the scroll position
+}
+
+function renderGrid() {
+  const f = folders.find(f => f.id === current);
+  const total = items.reduce((a, it) => a + (it.size || 0), 0);
+  $("main").innerHTML = `
+    <div class="dayhead"><h2>${f.title}</h2><span class="meta">${items.length} items · ${mb(total)}</span>
+      <button class="b" id="selall">Select all</button><button class="b" id="selnone">Select none</button>
+      <button class="b" id="selnew" title="Select everything not yet downloaded">Select not downloaded</button></div>
+    <div class="grid" id="grid"></div>`;
+  $("selall").onclick = () => { items.forEach(it => select(it, true)); update(); };
+  $("selnone").onclick = () => { items.forEach(it => select(it, false)); update(); };
+  $("selnew").onclick = () => { items.forEach(it => select(it, !it.saved[variant()])); update(); };
+  const grid = $("grid");
+  items.forEach((it, i) => {
+    const t = document.createElement("div");
+    t.className = "tile"; t.dataset.i = i;
+    t.innerHTML = `<img loading="lazy" src="/img?v=TN&id=${encodeURIComponent(it.id)}" alt="">
+      <span class="check"></span><button class="zoom" title="Preview">⤢</button>
+      <div class="name"><span>${it.title}${it.kind === "video" ? " ▶" : ""}</span><span class="saved"></span></div>`;
+    t.onclick = e => {
+      if (e.target.classList.contains("zoom")) return openLightbox(i);
+      if (e.shiftKey && lastClicked >= 0) {
+        const on = !selected.has(it.id);
+        const [a, b] = [Math.min(lastClicked, i), Math.max(lastClicked, i)];
+        for (let k = a; k <= b; k++) select(items[k], on);
+      } else select(it, !selected.has(it.id));
+      lastClicked = i; update();
+    };
+    t.ondblclick = () => openLightbox(i);
+    grid.appendChild(t);
+  });
+  update();
+}
+
+function select(it, on) {
+  if (on) selected.set(it.id, { size: it.size || 0, folder: current });
+  else selected.delete(it.id);
+}
+
+function update() {
+  const v = variant();
+  for (const t of document.querySelectorAll(".tile")) {
+    const it = items[t.dataset.i];
+    t.classList.toggle("selected", selected.has(it.id));
+    t.querySelector(".saved").textContent = it.saved[v] ? "✓ saved" : "";
+  }
+  const n = selected.size;
+  const bytes = [...selected.values()].reduce((a, s) => a + s.size, 0);
+  $("selinfo").textContent = n ? `${n} selected` + (v === "ORG" ? ` · ${mb(bytes)}` : "") : "Nothing selected";
+  $("download").disabled = !n;
+  renderDays();
+}
+document.querySelectorAll("input[name=variant]").forEach(r => r.onchange = update);
+$("clear").onclick = () => { selected.clear(); update(); };
+
+// downloads
+$("download").onclick = async () => {
+  try {
+    const j = await api("/api/download", { ids: [...selected.keys()], variant: variant() });
+    if (!j.added) toast("Everything selected is already downloaded.");
+    selected.clear(); update(); pollStatus();
+  } catch (e) { toast(e.message); }
+};
+$("cancel").onclick = () => api("/api/cancel", {}).catch(e => toast(e.message));
+
+async function pollStatus() {
+  clearTimeout(pollStatus.h);
+  const s = await api("/api/status").catch(() => null);
+  if (s) {
+    const active = s.running || s.queued > 0;
+    $("progress").style.display = active || s.total ? "flex" : "none";
+    const frac = s.bytes_total ? s.bytes_done / s.bytes_total : (s.total ? (s.done + s.failed) / s.total : 0);
+    $("pbar").style.width = (frac * 100).toFixed(1) + "%";
+    let text = `${s.done + s.failed} / ${s.total}` + (s.bytes_total ? ` · ${mb(s.bytes_done)} of ${mb(s.bytes_total)}` : "");
+    if (active && s.current) text += ` · ${s.current}`;
+    if (!active && s.total) text += " · finished";
+    if (s.failed) text += ` · ${s.failed} failed`;
+    $("ptext").textContent = text;
+    $("cancel").style.display = active ? "" : "none";
+    if (s.errors.length && s.errors.join() !== pollStatus.lastErr) { pollStatus.lastErr = s.errors.join(); toast(s.errors.at(-1)); }
+    if (s.done !== lastDone) { lastDone = s.done; refreshFolder(); }   // show new "saved" marks
+    pollStatus.h = setTimeout(pollStatus, active ? 700 : 3000);
+  } else pollStatus.h = setTimeout(pollStatus, 3000);
+}
+
+// lightbox preview (2 MP copy)
+function openLightbox(i) {
+  lightboxIndex = i;
+  const it = items[i];
+  $("lbimg").src = `/img?v=LRG&id=${encodeURIComponent(it.id)}`;
+  $("lbcap").innerHTML = `<b>${it.title}</b> · ${it.date.replace("T", " ")} · ${it.resolution || ""} · ${it.size ? mb(it.size) : ""}
+    · ${selected.has(it.id) ? "<b style='color:var(--accent)'>selected</b>" : "not selected"} &nbsp; (←/→ browse, Space select, Esc close)`;
+  $("lightbox").style.display = "flex";
+}
+const closeLightbox = () => { $("lightbox").style.display = "none"; lightboxIndex = -1; };
+$("lightbox").onclick = e => { if (e.target.id === "lightbox") closeLightbox(); };
+addEventListener("keydown", e => {
+  if (lightboxIndex < 0) return;
+  if (e.key === "Escape") closeLightbox();
+  else if (e.key === "ArrowRight" && lightboxIndex < items.length - 1) openLightbox(lightboxIndex + 1);
+  else if (e.key === "ArrowLeft" && lightboxIndex > 0) openLightbox(lightboxIndex - 1);
+  else if (e.code === "Space") { e.preventDefault(); const it = items[lightboxIndex]; select(it, !selected.has(it.id)); update(); openLightbox(lightboxIndex); }
+});
+
+loadFolders();
+pollStatus();
+</script>
+</body>
+</html>

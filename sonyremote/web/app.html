@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sony Remote</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header id="top">
+  <a href="#/" class="brand"><img src="/icon.svg" alt=""> Sony Remote</a>
+  <span id="where"></span>
+  <span class="spacer"></span>
+  <span id="camera-line" class="muted"></span>
+  <a href="#/settings" class="iconbtn" title="Settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="6.8"/><path d="M12 2.5v2.7M12 18.8v2.7M2.5 12h2.7M18.8 12h2.7M5.3 5.3l1.9 1.9M16.8 16.8l1.9 1.9M5.3 18.7l1.9-1.9M16.8 7.2l1.9-1.9"/></svg></a>
+  <button id="open-folder" class="ghost" title="Open the Import folder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg> Import folder</button>
+  <button id="quit" class="ghost" title="Quit Sony Remote">Quit</button>
+</header>
+<div id="jobbar" hidden>
+  <div class="bar"><div class="fill"></div></div>
+  <span class="text"></span>
+  <button class="ghost small" id="job-cancel">Stop</button>
+  <button class="ghost small" id="job-dismiss" hidden>OK</button>
+</div>
+<main id="view"></main>
+<div id="toast" hidden></div>
+<dialog id="dialog"><form method="dialog"><div class="body"></div><menu></menu></form></dialog>
+<div id="viewer" hidden>
+  <div class="stagev"><img class="main" alt="">
+    <button class="nav prev" title="Previous (←)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button class="nav next" title="Next (→)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+  <div class="vbar"><span class="info"></span><span class="spacer"></span>
+    <span class="muted keys">← → or wheel to browse · Space selects · Esc closes</span>
+    <button class="ghost small" id="v-play" hidden>Play in video player</button>
+    <button class="ghost small" id="v-delete" hidden title="Delete this Shot from the camera (Delete)">Delete…</button>
+    <button class="ghost small" id="v-select">Select</button>
+    <button class="ghost small" id="v-close">Close</button></div>
+</div>
+<div id="lightbox" hidden><img alt=""><div class="caption"></div></div>
+<script src="/app.js"></script>
+</body>
+</html>
