@@ -64,7 +64,7 @@ class App:
                 "stopmotion": self.remote.transport if self.remote and self.remote_workspace == "stopmotion" else None,
                 "job": self.jobs.status(),
                 "import_folder_available": import_root.is_dir() or (not import_root.exists() and import_root.parent.is_dir()),
-                "wifi_switched": self.previous_wifi}
+                "wifi_switched": self.previous_wifi, "home": str(Path.home())}
 
     # ---- Wi-Fi
 

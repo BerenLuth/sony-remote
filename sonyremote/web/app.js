@@ -61,6 +61,12 @@ function ask(html, buttons) {
 const confirmDlg = (html, ok, cls = "") =>
   ask(html, [{ label: "Cancel", value: "", cls: "ghost" }, { label: ok, value: "ok", cls }]).then(v => v === "ok");
 
+// a path with the home folder written as ~ (Settings expands it again when saving)
+function tilde(path) {
+  const home = status?.home;
+  return path && home && (path === home || path.startsWith(home + "/")) ? "~" + path.slice(home.length) : path;
+}
+
 function fmtBytes(n) {
   if (n == null) return "?";
   if (n >= 1e9) return (n / 1e9).toFixed(2) + " GB";
@@ -1230,7 +1236,7 @@ function stopmotionView() {
     if (!$("#seqinfo") || !st.seq) return;
     const n = frames().length;
     $("#seqinfo").innerHTML = `<b style="color:var(--text)">${esc(st.seq.name)}</b><br>${plural(n, "Frame")}
-      · ${(n / st.fps).toFixed(1)} s at ${st.fps} fps<br><code style="font-size:11px">${esc(st.seq.folder)}</code>`;
+      · ${(n / st.fps).toFixed(1)} s at ${st.fps} fps<br><code style="font-size:11px">${esc(tilde(st.seq.folder))}</code>`;
     $("#sm-export").disabled = !n || !!st.seq.export?.running;
   }
 
@@ -1452,7 +1458,7 @@ function settingsView() {
   Promise.all([api("/api/settings"), api("/api/wifi").catch(e => ({ saved: [], error: e.message })),
                api("/api/apps").catch(() => ({ apps: [], missing: [] }))]).then(([cfg, wifi, apps]) => {
     const folder = (key, label, help) => `<div class="field"><label for="${key}">${label}</label>
-      <div class="row"><input type="text" id="${key}" value="${esc(cfg[key])}"><button class="ghost" data-pick="${key}">Choose…</button></div>
+      <div class="row"><input type="text" id="${key}" value="${esc(tilde(cfg[key]))}"><button class="ghost" data-pick="${key}">Choose…</button></div>
       <div class="help">${help}</div></div>`;
     const appOptions = kind => apps.apps.filter(a => a.kind === kind).map(a =>
       `<option value="${esc(a.id)}" ${a.id === cfg.folder_app ? "selected" : ""}>${esc(a.name)}${a.terminal ? " · in a terminal" : ""}</option>`).join("");
@@ -1480,7 +1486,7 @@ function settingsView() {
       <p><button id="save">Save</button> <span class="muted">Saved in <code>~/.config/sony-remote/settings.json</code></span></p></div>`;
     $$("[data-pick]").forEach(b => b.onclick = async () => {
       b.disabled = true;
-      try { const r = await api("/api/pick-folder", { key: b.dataset.pick }); if (r.path) $(`#${b.dataset.pick}`).value = r.path; }
+      try { const r = await api("/api/pick-folder", { key: b.dataset.pick }); if (r.path) $(`#${b.dataset.pick}`).value = tilde(r.path); }
       catch (e) { toast(e.message, true); }
       b.disabled = false;
     });

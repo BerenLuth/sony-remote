@@ -1,149 +1,183 @@
-# sony-remote
+# Sony Remote
 
-Four small browser apps for a Sony a6000: a Wi‑Fi remote, a Wi‑Fi gallery downloader, a USB remote and a USB card browser.
-What the camera offers in each mode is documented in [CAMERA_CAPABILITIES.md](CAMERA_CAPABILITIES.md).
+A Linux desktop app for the **Sony a6000** (ILCE‑6000): browse the photos and videos on the camera and import
+them to your PC without duplicates, shoot from the PC with live view, and make stop‑motion videos. It works over
+**USB** or **Wi‑Fi**, finds the camera by itself and explains how to connect it when it is not found.
 
-## Sony Remote (the app)
+![Gallery](docs/screenshots/gallery.png)
 
-One app with three Workspaces: **Gallery** (scroll through the Shots on the Memory card, import them to
-`Import folder/YYYY/MM/` without duplicates, delete Shots, clean up old Backed up ones), **Remote** (shoot from the PC) and
-**Stop motion** (take Frames one by one into a session folder, onion skin over Wi‑Fi, play them back, export
-MP4, MKV, WebM or GIF with ffmpeg).
-It finds the camera over USB or Wi‑Fi and explains how to connect it when it is not found.
+- **Gallery**: every Shot on the Memory card in one scrolling timeline, grouped by day. Import to
+  `Import folder/YYYY/MM/`, RAW included if you want, and the app remembers what is already imported, even if you
+  move or rename the copies later. Delete Shots from the camera, with a warning for any that are not backed up.
+- **Remote**: shoot from the PC. Over Wi‑Fi with live view; over USB with full‑size files, RAW included, straight
+  to the PC, and camera settings (quality, drive mode, image size, aspect ratio) that you can change.
+- **Stop motion**: take Frames one by one into a session folder, see the previous Frame over the live view (onion
+  skin), play the sequence back at any speed and export it as MP4, MKV, WebM or GIF.
 
+Pure Python standard library plus common system tools: no Python packages to install, no account, nothing leaves
+your PC. The page runs in its own window on `localhost`.
+
+> **Tested on** a Sony a6000, firmware 3.21, on Arch Linux. Other Sony cameras with the same Wi‑Fi apps (Smart
+> Remote, Send to Smartphone) and USB modes may work, but have not been tried.
+
+## Install
+
+On any Linux desktop with NetworkManager and systemd (Arch, Debian, Ubuntu, Fedora, openSUSE and derivatives):
+
+```sh
+git clone https://github.com/BerenLuth/sony-remote.git
+cd sony-remote
+./install.sh
 ```
-./install.sh          # checks and installs what it needs, adds the `sony-remote` command and a menu entry
-sony-remote           # or: python3 -m sonyremote
+
+Run the installer as your normal user, not with `sudo`. It checks what the app needs, offers to install what is
+missing with your distribution's package manager (pacman, apt, dnf or zypper; it asks for your password), and
+then adds a **Sony Remote** entry to the applications menu and a `sony-remote` command. The app is copied to
+`~/.local/share/sony-remote/app`, so the cloned folder can be deleted afterwards.
+
+| Program | Used for | |
+|---|---|---|
+| Python 3.9+ | the app | required |
+| libusb | Remote and Stop motion over USB | required |
+| udisks2 | reading the Memory card over USB | required |
+| xdg-utils | opening folders, videos and the browser | required |
+| NetworkManager | joining the camera's Wi‑Fi for you | optional |
+| libnotify | notifications when an Import or an Export ends | optional |
+| gio (glib2) | opening the Import folder with the program chosen in Settings | optional |
+| yad | the folder picker in Settings | optional |
+| ffmpeg | Stop‑motion Export | optional |
+| Chromium, Chrome or Brave | the app in its own window (otherwise your default browser) | optional, not installed for you |
+
+The installer also checks USB access to the camera. On GNOME‑based desktops (Ubuntu, Fedora…) the file manager
+grabs any camera as soon as it is plugged in, which blocks the USB Remote; the installer offers to turn that off.
+This only stops the file manager from showing cameras and phones as photo devices.
+
+| Option | |
+|---|---|
+| `./install.sh --check` | only report what is installed and what is missing |
+| `./install.sh --yes` | install missing packages without asking |
+| `./install.sh --no-deps` | skip the check, install the app only |
+| `./install.sh --dev` | run the app from the cloned folder instead of a copy (for development) |
+
+**Update**: `git pull && ./install.sh`, then restart the app. Settings and the Import log are kept.
+**Uninstall**: `./uninstall.sh` removes the app, the command and the menu entry. Your Settings, the Import log
+(`~/.config/sony-remote/`) and every imported photo stay where they are.
+
+## Connect the camera
+
+Start **Sony Remote** from the applications menu and pick a Workspace. The app tells you if the camera is in the
+wrong mode for it.
+
+![Home](docs/screenshots/home.png)
+
+| | Gallery | Remote and Stop motion |
+|---|---|---|
+| **USB** | **Menu › Setup › USB Connection › Mass Storage**, then plug in. Everything: RAW, videos, deleting. | **USB Connection › PC Remote**. Full‑size files and RAW, settings, no live view. |
+| **Wi‑Fi** | **Playback › Send to Smartphone › Select on Smartphone**. JPEG photos only. | **Menu › Application › Application List › Smart Remote Embedded**. Live view; exposure is set on the camera. |
+
+**Wi‑Fi, the first time:** join the camera's network (`DIRECT-xxxx:ILCE-6000`) once from your desktop's network
+menu, with the password the camera shows. Then choose it under **Camera Wi‑Fi** in Settings: from then on the
+app joins it when needed and goes back to your usual network afterwards. The camera's Wi‑Fi has no internet, so
+while connected to it the PC is offline unless it also has a cable or USB tethering. The app never stores the
+password.
+
+## Gallery
+
+Scroll through the whole Memory card; the sidebar jumps to a day. Click a Shot to open it full screen, or use the
+circle (or Ctrl/Shift‑click) to select. Badges show videos, RAW files and what is already imported.
+
+- **Import** copies the selection to `Import folder/YYYY/MM/`, skipping what is already there; tick **Also import
+  RAW files** to bring the `.ARW` too. A notification tells you when it is done and can open the folder.
+- **Delete** (the bin button, or the Delete key) removes Shots from the camera, over USB only. It always asks
+  first, and warns when a Shot is not **Backed up**, meaning imported with every file and its PC copy still
+  present and unchanged.
+- **Cleanup** lists the oldest months on the card and lets you delete only Shots that are Backed up, checking
+  every PC copy again just before deleting. A comfortable way to free space.
+- **Eject** unmounts the Memory card so the camera can be unplugged.
+
+| | |
+|---|---|
+| ![Viewer](docs/screenshots/viewer.png) | ![Delete](docs/screenshots/delete.png) |
+
+![Cleanup](docs/screenshots/cleanup.png)
+
+The app keeps its own Import log, so the import state survives renaming, moving or editing the copies on the PC.
+After deleting Shots, run **Menu › Setup › Recover Image DB** on the camera before shooting again, so its playback
+list matches the card. A card reader works too: `sony-remote --card /path/to/card`.
+
+## Remote
+
+Press **Shoot** (or Space). Over USB each photo, RAW included, is saved straight to the Remote folder
+(`Remote folder/YYYY/MM/`) and **not** to the Memory card, and quality, drive mode, image size and aspect ratio can
+be changed from the panel. Over Wi‑Fi you get live view, zoom for power‑zoom lenses and the self‑timer; the photo
+stays on the Memory card and a Preview (about 2 MP) is saved on the PC.
+
+![Remote](docs/screenshots/remote.png)
+
+## Stop motion
+
+Each session is a folder (`Stop-motion folder/<session>/0001.JPG`, `0002.JPG`…). When you open the Workspace you
+continue a previous session or start a new one.
+
+- **Frame** (or Space) takes the next Frame. Over Wi‑Fi the last Frame is shown see‑through over the live view
+  (**onion skin**, adjustable), so you can place things exactly.
+- **Play** the sequence at 1 to 30 fps, step with ← →, or click the filmstrip. Removed Frames go to a `removed/`
+  folder, never lost.
+- **Export video** asks for the frame rate, the format (MP4, MKV, WebM, GIF) and the size, and saves the video in
+  the session folder.
+
+| | |
+|---|---|
+| ![Stop motion](docs/screenshots/stopmotion.png) | ![Export](docs/screenshots/export.png) |
+
+A GIF exported by the app: ![Bouncing ball](docs/screenshots/stopmotion-sample.gif)
+
+Over USB, Frames are full size (RAW too, if the camera is set to RAW + JPEG) but there is no live view, so no
+onion skin; frame the shot on the camera's screen. Over Wi‑Fi, Frames are the camera's Previews.
+
+## Settings and files
+
+![Settings](docs/screenshots/settings.png)
+
+| What | Where |
+|---|---|
+| Imported Shots | `~/Pictures/Sony/YYYY/MM/` (Import folder, changeable) |
+| Remote Shots | `~/Pictures/Sony/Remote/` |
+| Stop‑motion sessions and their videos | `~/Pictures/Sony/Stop motion/` |
+| Settings, Import log, app log | `~/.config/sony-remote/` |
+| Cache (photo shapes for the Gallery layout) | `~/.cache/sony-remote/` |
+
+The Import log is per PC: on a new PC every Shot shows as not imported until you copy
+`~/.config/sony-remote/import-log.jsonl` along with the imported files.
+
+## Limitations
+
+These come from the camera, not the app (details in [CAMERA_CAPABILITIES.md](CAMERA_CAPABILITIES.md)):
+
+- Over Wi‑Fi the Gallery offers JPEG photos only (no RAW, no videos) and cannot delete.
+- In Smart Remote, exposure settings are read‑only and only still photos can be taken.
+- Over USB (PC Remote) there is no live view.
+- The camera works in one mode at a time, and only the camera can switch modes.
+
+## Development
+
+```sh
+python3 -m sonyremote                       # run from the clone, opens its own window on http://localhost:8790
+python3 -m sonyremote --no-window --port 8791 --card DIR   # use a folder as the Memory card
+./install.sh --dev                          # menu entry and command that run this folder
 ```
 
-### Install on another PC
+No build step and no third‑party Python packages ([why](docs/adr/0003-local-web-ui-stdlib.md)). The code is in
+`sonyremote/`, the page in `sonyremote/web/`. The words used in the code and the interface are defined in
+[GLOSSARY.md](GLOSSARY.md), design decisions are in [docs/adr/](docs/adr/), and what the camera really does in
+each mode, verified on the device, is in [CAMERA_CAPABILITIES.md](CAMERA_CAPABILITIES.md).
 
-Works on Linux desktops with NetworkManager and systemd (Arch, Debian/Ubuntu, Fedora, openSUSE and their
-derivatives). No root is needed for the app itself; only missing system packages are installed with `sudo`.
+The repository also keeps four earlier single‑mode prototypes, which the app replaces: `sony_remote.py` (Wi‑Fi
+remote), `sony_gallery.py` (Wi‑Fi download), `sony_usb.py` (USB remote) and `sony_card.py` (USB card browser).
+Each runs on its own with `python3 <file>` and opens a page on `localhost`.
 
-1. **Copy this folder** to the other PC: a USB stick, `scp -r sony-remote other-pc:`, or an archive made with
-   `tar czf sony-remote.tar.gz sony-remote` and unpacked there with `tar xzf sony-remote.tar.gz`.
-   Only `sonyremote/`, `install.sh` and `uninstall.sh` are needed.
-2. **Run the installer** from inside the folder, as your normal user (not with `sudo`):
-   ```
-   cd sony-remote
-   ./install.sh
-   ```
-   It lists what the app needs and what is missing, then offers to install the missing programs with the
-   distribution's package manager (pacman, apt, dnf or zypper), which asks for your password:
+Screenshots use generated sample images and a simulated camera.
 
-   | Program | Needed for | |
-   |---|---|---|
-   | Python 3.9+ | the app itself | required |
-   | libusb | Remote and Stop motion over USB (PC Remote) | required |
-   | udisks2 | reading the Memory card over USB (Mass Storage) | required |
-   | xdg-utils | opening folders, videos and the browser | required |
-   | NetworkManager | joining the Camera Wi‑Fi for you | optional |
-   | libnotify (`notify-send`) | notifications when an Import or Export ends | optional |
-   | gio (glib2) | opening the Import folder with the program chosen in Settings | optional |
-   | yad | folder picker in Settings | optional |
-   | ffmpeg | Stop‑motion video Export | optional |
-   | Chromium, Chrome or Brave | the app in its own window (otherwise the default browser) | optional, not installed for you |
+---
 
-   It also checks USB access to the camera. On GNOME‑based desktops (Ubuntu, Fedora…) the file manager grabs
-   cameras as soon as they are plugged in, which blocks PC Remote: the installer offers to turn that off
-   (it only stops the file manager from showing cameras and phones as photo devices).
-3. **Start it** from the applications menu (**Sony Remote**) or with `sony-remote` in a terminal.
-   The installer copies the app to `~/.local/share/sony-remote/app`, so the copied folder can be deleted.
-
-Installer options: `--check` only reports what is installed and missing, `--yes` installs missing packages
-without asking, `--no-deps` skips the check, `--dev` runs the app from this folder instead of a copy (for
-development: changes apply at the next start).
-
-**First use on the new PC**
-
-- Open **Settings** (gear icon) and choose the Import folder, Stop‑motion folder, Remote folder and the program
-  that opens folders. Defaults are under `~/Pictures/Sony/`.
-- **Wi‑Fi:** start Smart Remote or Send to Smartphone on the camera and join its network (`DIRECT-xxxx:ILCE-6000`)
-  once from the desktop, with the password the camera shows. Then choose it under **Camera Wi‑Fi** in Settings,
-  and from then on the app joins and leaves it for you. The app never stores the password itself.
-- **USB:** set **Menu › Setup › USB Connection** to **Mass Storage** for the Gallery or **PC Remote** for Remote
-  and Stop motion, then plug the camera in.
-- The Import log is per PC: Shots imported on another PC show as not imported here. To keep the same state,
-  copy `~/.config/sony-remote/import-log.jsonl` too, along with the imported files: a Shot counts as Backed up only
-  when its PC copy is found, unchanged, in this PC's Import folder.
-
-**Update:** copy the new folder over the old one and run `./install.sh` again (settings and the Import log are
-kept), then Quit and restart the app.
-**Uninstall:** `./uninstall.sh` removes the command, the menu entry and the copied app, and keeps
-`~/.config/sony-remote/` (Settings, Import log, app log) and every imported Shot.
-
-The sections below describe the older single-mode prototypes, kept until the app replaces them.
-
-## Remote control (`sony_remote.py`)
-
-Browser remote for a Sony a6000 (and similar cameras with the Camera Remote API) over Wi‑Fi:
-live view, shutter, hold‑to‑zoom, self‑timer, exposure compensation and shooting info.
-
-### Run
-
-1. On the camera, start **Smart Remote Embedded** (or Smart Remote Control).
-2. Connect this PC to the camera's Wi‑Fi (`DIRECT-xxxx:ILCE-6000`).
-3. `python3 sony_remote.py` and the page opens at http://localhost:8000
-
-Only the Python standard library is needed. Options: `--port`, `--endpoint`, `--no-browser`.
-
-Keys: `Space` shutter, hold `+` / `-` to zoom.
-
-### Live view in other programs
-
-The app serves the live view as a standard MJPEG stream at http://localhost:8000/stream
-
-- `mpv http://localhost:8000/stream` or `ffplay http://localhost:8000/stream`
-- OBS: add a Media Source with that URL (uncheck "Local File")
-
-## Gallery downloader (`sony_gallery.py`)
-
-1. On the camera choose **Send to Smartphone > Select on Smartphone**.
-2. Connect this PC to the camera's Wi‑Fi.
-3. `python3 sony_gallery.py` and the page opens at http://localhost:8001
-
-Pick a day on the left, select photos (click, shift+click for a range, or the select buttons),
-choose **Original** or **2 MP**, then **Download**. Double‑click a photo to preview it.
-Files go to `~/Pictures/Sony/<date>/` (change with `--out`), keep the photo's date,
-and are skipped if already downloaded.
-
-RAW (.ARW) files cannot be downloaded over Wi‑Fi: the camera only offers JPEGs this way.
-For RAW, copy from the SD card or connect the camera by USB (Mass Storage mode).
-Original JPEGs download at about 3.5 MB/s.
-
-## USB remote (`sony_usb.py`)
-
-1. On the camera set **USB Connection > PC Remote** and plug it in.
-2. `python3 sony_usb.py` and the page opens at http://localhost:8002
-
-Shoot with the button or `Space`. Each photo goes straight to `~/Pictures/Sony/usb/<date>/`
-(change with `--out`), **RAW included**, and the JPEG appears in the page. File names get a time prefix
-(`20261209-133717_DSC01532.ARW`) so nothing is overwritten. Quality, drive mode, image size and
-aspect ratio can be changed from the page. Exposure settings stay locked in Intelligent Auto.
-
-Needs only the Python standard library and the system `libusb`. Close gphoto2 or other camera
-programs first: only one program can use the camera at a time. No live view over USB.
-
-## USB card browser (`sony_card.py`)
-
-1. On the camera set **USB Connection > Mass Storage** and plug it in.
-2. `python3 sony_card.py` and the page opens at http://localhost:8003
-
-The camera is found by its USB ID and its card is mounted **read‑only** (through udisks, no root needed).
-Shows every photo (JPEG and RAW) and video, grouped by day, with a Photos / Videos filter.
-Select (click, shift+click, or the select buttons), pick **RAW + JPEG**, **RAW** or **JPEG** for photos,
-then **Copy to PC**. Double‑click to preview a photo or play a video. Files go to
-`~/Pictures/Sony/<date>/` (change with `--out`), keep their card time, and are skipped if already copied
-(also those downloaded with the Wi‑Fi gallery). **Eject** unmounts the card so the camera can be unplugged.
-
-Works with a card reader too: `python3 sony_card.py --path /run/media/$USER/disk`.
-Copies at about 14 MB/s.
-
-## Notes
-
-- The camera's API address depends on its mode: `192.168.122.1:8080` in remote mode.
-  In media‑sharing mode it sits at `10.0.0.1` and has no remote API.
-- Smart Remote Embedded allows only still photos, a 0 or 2 s self‑timer, and read‑only
-  exposure values. Zoom only moves a power‑zoom lens. Exposure compensation reads 0 in Auto modes.
-- Live view is 640×424 at about 16 fps.
+Not affiliated with or endorsed by Sony. Sony, Alpha and ILCE are trademarks of Sony Group Corporation.
